@@ -5,6 +5,11 @@ import {
   canEnterPortal,
   respawnFighter,
   makeLobbySummary,
+  canAttack,
+  canDash,
+  botRespawnTime,
+  normalizeMovement,
+  regenerateHealth,
   KILL_KEY_REWARD,
   PORTAL_HIT_LOCK_MS
 } from "./core.js";
@@ -105,6 +110,43 @@ test("En spiller som allerede er slått ut, kan ikke ta mer skade", () => {
   fighter.alive = false;
   assert(applyDamage(fighter, 20, 1200) === false, "En utslått spiller skal ikke bli truffet igjen");
   assert(fighter.hp === 0, "HP skal fortsatt være 0");
+});
+
+
+test("Sverdslaget har 650 ms angrepspause", () => {
+  const fighter = createFighter("Player", 0, 0, "#fff");
+  fighter.attackAt = 1650;
+  assert(canAttack(fighter, 1649) === false, "Det skal ikke være mulig å slå før pausen er ferdig");
+  assert(canAttack(fighter, 1650) === true, "Det skal være mulig å slå når pausen er ferdig");
+});
+
+test("Dash har 5 sekunders pause", () => {
+  const fighter = createFighter("Player", 0, 0, "#fff");
+  fighter.dashAt = 6000;
+  assert(canDash(fighter, 5999) === false, "Dash skal være låst før fem sekunder");
+  assert(canDash(fighter, 6000) === true, "Dash skal være klar etter fem sekunder");
+});
+
+test("Boter får respawne etter 1,6 sekunder", () => {
+  assert(botRespawnTime(2000) === 3600, "Botens respawntid skal være 1,6 sekunder etter knockout");
+});
+
+test("Bevegelse normaliseres og dødsone stopper små bevegelser", () => {
+  const diagonal = normalizeMovement(1, 1);
+  assert(Math.abs(Math.hypot(diagonal.x, diagonal.y) - 1) < 0.0001, "Diagonal bevegelse skal ikke bli raskere");
+  assert(normalizeMovement(0.01, 0.01) === null, "Små joystickbevegelser skal ignoreres");
+});
+
+test("Helse fylles opp når det er trygt, men ikke når spilleren er i fare", () => {
+  const fighter = createFighter("Player", 0, 0, "#fff");
+  fighter.hp = 50;
+  regenerateHealth(fighter, true, 1);
+  assert(fighter.hp === 50, "Helsen skal ikke fylles opp i kamp");
+  regenerateHealth(fighter, false, 1);
+  assert(fighter.hp === 58, "Helsen skal øke med 8 per sekund når det er trygt");
+  fighter.hp = 98;
+  regenerateHealth(fighter, false, 1);
+  assert(fighter.hp === 100, "Helsen skal ikke gå over 100");
 });
 
 summary.textContent = passed + " tester bestått · " + failed + " tester feilet";

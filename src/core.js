@@ -77,3 +77,28 @@ export function makeLobbySummary(fighters) {
     swordDamage: fighter.sword?.damage || DEFAULT_SWORD.damage
   }));
 }
+
+export function canAttack(fighter, now) {
+  return Boolean(fighter && fighter.alive && now >= fighter.attackAt);
+}
+
+export function canDash(fighter, now) {
+  return Boolean(fighter && fighter.alive && now >= fighter.dashAt);
+}
+
+export function botRespawnTime(now) {
+  return now + BOT_RESPAWN_MS;
+}
+
+export function normalizeMovement(dx, dy, deadZone = 0.08) {
+  const length = Math.hypot(dx, dy);
+  if (length <= deadZone) return null;
+  return { x: dx / length, y: dy / length };
+}
+
+export function regenerateHealth(fighter, inDanger, seconds, rate = 8) {
+  if (!fighter || !fighter.alive || inDanger || seconds <= 0 || fighter.hp >= MAX_HP) return 0;
+  const before = fighter.hp;
+  fighter.hp = Math.min(MAX_HP, fighter.hp + rate * seconds);
+  return fighter.hp - before;
+}

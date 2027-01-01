@@ -5,8 +5,12 @@ import {
   canEnterPortal,
   respawnFighter,
   makeLobbySummary,
-  ATTACK_COOLDOWN_MS,
-  BOT_RESPAWN_MS
+  canAttack,
+  canDash,
+  botRespawnTime,
+  normalizeMovement,
+  regenerateHealth,
+  ATTACK_COOLDOWN_MS
 } from "./core.js";
 
 const canvas = document.getElementById("game");
@@ -68,7 +72,7 @@ function handleKnockout(killer, target, now) {
     attackButton.textContent = "SPAWN IGJEN";
     statusLine.textContent = "Du ble slått ut av " + killer.name + "! Trykk SLÅ for å spawne på nytt.";
   } else {
-    target.respawnAt = now + BOT_RESPAWN_MS;
+    target.respawnAt = botRespawnTime(now);
   }
 
   if (killer === player) {
@@ -77,7 +81,7 @@ function handleKnockout(killer, target, now) {
 }
 
 function attack(fighter, now) {
-  if (!fighter.alive || now < fighter.attackAt) return;
+  if (!canAttack(fighter, now)) return;
   fighter.attackAt = now + ATTACK_COOLDOWN_MS;
   fighter.swingAt = now;
 
@@ -97,10 +101,10 @@ function attack(fighter, now) {
 }
 
 function move(fighter, dx, dy, speed, seconds) {
-  const length = Math.hypot(dx, dy);
-  if (length <= 0.08) return;
-  dx /= length;
-  dy /= length;
+  const direction = normalizeMovement(dx, dy);
+  if (!direction) return;
+  dx = direction.x;
+  dy = direction.y;
   fighter.dx = dx;
   fighter.dy = dy;
   fighter.x = clamp(fighter.x + dx * speed * seconds, 25, W - 25);
@@ -256,9 +260,7 @@ function update(now, dt) {
   }
 
   const inDanger = bots.some((bot) => bot.alive && distance(bot, player) < 160);
-  if (!inDanger && player.hp < 100) {
-    player.hp = Math.min(100, player.hp + 8 * dt);
-  }
+  regenerateHealth(player, inDanger, dt);
 }
 
 function drawFighter(fighter, now) {
@@ -378,9 +380,9 @@ function render() {
 }
 
 function dashPlayer() {
-  if (!player.alive || gameMode !== "arena") return;
+  if (gameMode !== "arena") return;
   const now = performance.now();
-  if (now < player.dashAt) return;
+  if (!canDash(player, now)) return;
   player.dashAt = now + 5000;
 
   let dx = joystick.x;
