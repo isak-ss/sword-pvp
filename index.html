@@ -18,13 +18,22 @@ main{width:min(100%,1000px);padding:14px}h1{margin:0 0 8px;text-align:center;let
 .lobby-state{font-size:12px;font-weight:800;color:#8be0b1}.lobby-state.out{color:#fca5a5}
 #returnArena{display:block;margin:22px auto 0;padding:14px 22px;border:0;border-radius:13px;background:#1478d4;color:white;font-weight:900;font-size:17px;cursor:pointer}
 .portal-help{color:#83d5ff;font-weight:700}
+.portal-visual{position:absolute;z-index:5;left:50%;bottom:20px;transform:translateX(-50%);width:76px;height:96px;border:6px solid #38baff;border-radius:50% / 43%;background:radial-gradient(ellipse at center,rgba(114,218,255,.75) 0%,rgba(25,143,255,.42) 48%,rgba(4,30,79,.68) 100%);box-shadow:0 0 12px #38baff,0 0 28px #168bff,0 0 48px #0876ff,inset 0 0 18px #d9f7ff;display:flex;align-items:flex-end;justify-content:center;padding-bottom:7px;pointer-events:none;animation:portalPulse 1.5s ease-in-out infinite}
+.portal-visual:before{content:"";position:absolute;inset:8px;border:2px solid #d7f6ff;border-radius:50%;opacity:.9;animation:portalSpin 3s linear infinite}
+.portal-visual:after{content:"";position:absolute;inset:14px 8px;background:linear-gradient(90deg,transparent,rgba(135,224,255,.6),transparent);filter:blur(5px);border-radius:50%}
+.portal-visual span{position:relative;z-index:2;color:#fff;font-size:11px;font-weight:900;letter-spacing:1px;text-shadow:0 1px 5px #003b81}
+@keyframes portalPulse{0%,100%{box-shadow:0 0 12px #38baff,0 0 28px #168bff,0 0 48px #0876ff,inset 0 0 18px #d9f7ff}50%{box-shadow:0 0 20px #7cddff,0 0 42px #168bff,0 0 64px #0876ff,inset 0 0 24px #fff}}
+@keyframes portalSpin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body><main>
 <h1>⚔ SWORD PvP</h1>
 <div id="gameScreen">
 <div class="hud"><span id="hp">DU: 100 HP</span><span id="bots">BOTS: 3</span><span id="score">KILLS: 0</span></div>
-<div class="arena"><canvas id="game" width="900" height="540"></canvas></div>
+<div class="arena">
+  <canvas id="game" width="900" height="540"></canvas>
+  <div class="portal-visual" aria-hidden="true"><div class="portal-core"></div><span>LOBBY</span></div>
+</div>
 <div class="status" id="status">Slå botene og prøv å overleve!</div>
 <div class="help">PC: WASD / piltaster = gå · Mellomrom = slå · Shift = dash<br>Mobil: bruk styrespaken og knappene.</div>
 <div class="controls"><div class="pad" id="pad"><div class="knob" id="knob"></div></div><div class="actions"><button id="attack">⚔ SLÅ</button><button id="dash">⚡ DASH</button></div></div>
@@ -50,7 +59,7 @@ function attack(f,now){if(!f.alive||now<f.attackAt)return;f.attackAt=now+650;f.s
 function move(f,dx,dy,speed,dt){let l=Math.hypot(dx,dy);if(l>.08){dx/=l;dy/=l;f.dx=dx;f.dy=dy;f.x=clamp(f.x+dx*speed*dt,25,W-25);f.y=clamp(f.y+dy*speed*dt,25,H-25)}}
 function update(now,dt){if(!player.alive)return;
 let px=(keys.a||keys.ArrowLeft?-1:0)+(keys.d||keys.ArrowRight?1:0)+joy.x,py=(keys.w||keys.ArrowUp?-1:0)+(keys.s||keys.ArrowDown?1:0)+joy.y;
-move(player,px,py,220,dt);if(Math.hypot(player.x-W/2,player.y-(H-70))<48){enterLobby();return;}if(keys[' ']||keys.attack)attack(player,now);
+const oldX=player.x,oldY=player.y;move(player,px,py,220,dt);const portalDistance=Math.hypot(player.x-W/2,player.y-(H-70));if(portalDistance<52){const waitMs=3000-(now-player.hitAt);if(waitMs<=0){enterLobby();return;}player.x=oldX;player.y=oldY;document.getElementById('status').textContent='Portalen er låst! Vent '+(waitMs/1000).toFixed(1)+' sekunder etter siste treff.';}else if(document.getElementById('status').textContent.startsWith('Portalen er låst!')){document.getElementById('status').textContent='Gå gjennom den blå portalen nederst for å komme til lobbyen.';}if(keys[' ']||keys.attack)attack(player,now);
 for(const b of bots){if(!b.alive){if(now>b.respawnAt){b.alive=true;b.hp=100;b.x=60+Math.random()*(W-120);b.y=60+Math.random()*(H-120)}continue}
 const t=nearest(b);if(!t)continue;let dx=t.x-b.x,dy=t.y-b.y,d=Math.hypot(dx,dy)||1;if(b.hp<=30){dx=-dx;dy=-dy}else if(d<64){attack(b,now);dx=0;dy=0}move(b,dx,dy,135,dt);
 }
@@ -62,7 +71,7 @@ function drawF(f){if(!f.alive)return;ctx.save();ctx.translate(f.x,f.y);ctx.fillS
 function drawPortal(now){const x=W/2,y=H-70,pulse=1+Math.sin(now/180)*.08;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.shadowBlur=28;ctx.shadowColor='#28a9ff';ctx.fillStyle='#168bff24';ctx.beginPath();ctx.ellipse(0,0,39,31,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=8;ctx.strokeStyle='#3db8ff';ctx.beginPath();ctx.ellipse(0,0,34,27,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#b9edff';ctx.beginPath();ctx.ellipse(0,0,23,18,now/650,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#8bdcff';ctx.globalAlpha=.35+Math.sin(now/130)*.15;ctx.beginPath();ctx.ellipse(0,0,23,18,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#d8f4ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('LOBBY',0,52);ctx.restore()}
 function enterLobby(){if(gameMode!=='arena'||!player.alive)return;gameMode='lobby';running=false;document.getElementById('gameScreen').hidden=true;document.getElementById('lobbyScreen').hidden=false;const all=[player,...bots];document.getElementById('lobbyPlayers').innerHTML=all.map(f=>{const state=f.alive?'I ARENAEN':'SLÅTT UT';const hp=f.alive?Math.ceil(f.hp):0;return '<div class="lobby-player"><span class="lobby-dot" style="background:'+f.color+'"></span><div class="lobby-info"><div class="lobby-name">'+f.name+'</div><div class="lobby-meta">'+hp+' / 100 HP'+(f===player?' · '+kills+' kills':'')+'</div></div><span class="lobby-state '+(f.alive?'':'out')+'">'+state+'</span></div>'}).join('')}
 function drawPortal(now){const x=W/2,y=H-70,pulse=1+Math.sin(now/180)*.08;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.shadowBlur=28;ctx.shadowColor='#28a9ff';ctx.fillStyle='#168bff24';ctx.beginPath();ctx.ellipse(0,0,39,31,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=8;ctx.strokeStyle='#3db8ff';ctx.beginPath();ctx.ellipse(0,0,34,27,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#b9edff';ctx.beginPath();ctx.ellipse(0,0,23,18,now/650,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#8bdcff';ctx.globalAlpha=.35+Math.sin(now/130)*.15;ctx.beginPath();ctx.ellipse(0,0,23,18,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#d8f4ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('LOBBY',0,52);ctx.restore()}
-function render(){const now=performance.now();ctx.clearRect(0,0,W,H);ctx.strokeStyle='#ffffff0c';for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle='#64748b';ctx.lineWidth=5;ctx.strokeRect(8,8,W-16,H-16);drawPortal(now);bots.forEach(drawF);drawF(player);document.getElementById('hp').textContent='DU: '+Math.ceil(player.hp)+' HP';document.getElementById('bots').textContent='BOTS: '+bots.filter(b=>b.alive).length;document.getElementById('score').textContent='KILLS: '+kills}
+function render(){const now=performance.now();ctx.clearRect(0,0,W,H);ctx.strokeStyle='#ffffff0c';for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle='#64748b';ctx.lineWidth=5;ctx.strokeRect(8,8,W-16,H-16);bots.forEach(drawF);drawF(player);document.getElementById('hp').textContent='DU: '+Math.ceil(player.hp)+' HP';document.getElementById('bots').textContent='BOTS: '+bots.filter(b=>b.alive).length;document.getElementById('score').textContent='KILLS: '+kills}
 function loop(now){let dt=Math.min((now-lastFrame)/1000,.04)||0;lastFrame=now;if(running)update(now,dt);render();requestAnimationFrame(loop)}
 window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' ')e.preventDefault();if(e.key==='Shift'&&player.alive){let now=performance.now();if(now>player.dashAt){player.dashAt=now+5000;let dx=joy.x||((keys.a||keys.ArrowLeft)?-1:0)+((keys.d||keys.ArrowRight)?1:0),dy=joy.y||((keys.w||keys.ArrowUp)?-1:0)+((keys.s||keys.ArrowDown)?1:0);if(Math.hypot(dx,dy)<.1){dx=player.dx;dy=player.dy}move(player,dx,dy,650,1)}}});
 window.addEventListener('keyup',e=>keys[e.key]=false);
