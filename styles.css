@@ -41,3 +41,7 @@ button:active{filter:brightness(1.2);transform:scale(.98)}
 /* Gjør spillkontrollene tydelig trykkbare og legg dem over dekorative lag. */
 .controls,.actions,.actions button,.pad{position:relative;z-index:20;pointer-events:auto}
 .actions button{min-height:48px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+
+/* Sikrer at trykk på SLÅ alltid treffer selve knappen. */
+.controls,.actions,.actions button{position:relative;z-index:30;pointer-events:auto}
+#attack{min-width:130px;min-height:54px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}

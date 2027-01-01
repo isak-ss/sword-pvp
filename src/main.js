@@ -69,7 +69,8 @@ function handleKnockout(killer, target, now) {
 
   if (target === player) {
     running = false;
-    attackButton.textContent = "SPAWN IGJEN";
+    // Samme SLÅ-knapp brukes både til angrep og respawn.
+    attackButton.textContent = "⚔ SLÅ";
     statusLine.textContent = "Du ble slått ut av " + killer.name + "! Trykk SLÅ for å spawne på nytt.";
   } else {
     target.respawnAt = botRespawnTime(now);
@@ -398,13 +399,33 @@ function dashPlayer() {
   move(player, dx, dy, 600, 0.25);
 }
 
+let lastAttackPointerAt = Number.NEGATIVE_INFINITY;
+
 function attackButtonPressed(event) {
-  event.preventDefault();
-  if (!player.alive) {
+  if (event?.preventDefault) event.preventDefault();
+
+  // Pointerdown gir rask respons på mobil og mus. Nettleseren sender ofte
+  // også et click etterpå, så vi ignorerer det ekstra klikket.
+  if (event?.type === "pointerdown") {
+    lastAttackPointerAt = performance.now();
+  } else if (
+    event?.type === "click" &&
+    event.detail > 0 &&
+    performance.now() - lastAttackPointerAt < 800
+  ) {
+    return;
+  }
+
+  if (!player || gameMode !== "arena") return;
+
+  // Hvis spilleren er slått ut (eller arenaen er stoppet av knockout),
+  // starter SLÅ-knappen en ny runde for spilleren.
+  if (!player.alive || !running) {
     respawnPlayer();
     return;
   }
-  if (gameMode === "arena") attack(player, performance.now());
+
+  attack(player, performance.now());
 }
 
 function joystickMove(event) {
@@ -455,7 +476,8 @@ window.addEventListener("keyup", (event) => {
   if (key === " ") pressed.space = false;
 });
 
-// Click fungerer med mus, touch og tastaturtilgjengelige knapper.
+// Støtter både direkte pointertrykk og tilgjengelig click fra tastatur.
+attackButton.addEventListener("pointerdown", attackButtonPressed);
 attackButton.addEventListener("click", attackButtonPressed);
 dashButton.addEventListener("click", (event) => {
   event.preventDefault();
