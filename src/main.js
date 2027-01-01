@@ -444,15 +444,16 @@ function frame(now) {
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  if ((key === " " || key.startsWith("arrow")) && event.repeat) return;
+  const isSpace = event.code === "Space" || key === " ";
+  if ((isSpace || key.startsWith("arrow")) && event.repeat) return;
   pressed[key] = true;
-  if (key === " ") {
+  if (isSpace) {
     event.preventDefault();
     pressed.space = true;
-    if (gameMode === "arena") {
-      if (!player.alive || !running) {
+    if (gameMode === "arena" && player) {
+      if (!player.alive) {
         respawnPlayer();
-      } else {
+      } else if (running) {
         attack(player, performance.now());
       }
     }
