@@ -7,31 +7,50 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#101827;color:#eef4ff;font-family:system-ui,Arial;display:flex;min-height:100vh;align-items:center;justify-content:center}
 main{width:min(100%,1000px);padding:14px}h1{margin:0 0 8px;text-align:center;letter-spacing:2px}.hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;font-weight:700}.arena{position:relative;border:3px solid #344761;border-radius:14px;overflow:hidden;background:#172b3a;touch-action:none}canvas{display:block;width:100%;height:auto}.help{text-align:center;color:#b8c7d9;font-size:13px;margin:8px}.controls{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:20px}.pad{width:125px;height:125px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff50;position:relative;touch-action:none}.knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#dbeafeaa;left:36px;top:36px}.actions{display:flex;flex-direction:column;gap:10px}.actions button,#restart{border:0;border-radius:14px;padding:15px 20px;font-weight:800;color:white;background:#2563eb;font-size:16px}.actions button:last-child{background:#7c3aed}#restart{display:block;margin:10px auto;background:#16a34a}.status{text-align:center;min-height:22px;color:#fde68a}
+#lobbyScreen{max-width:720px;margin:24px auto;padding:22px;border:2px solid #315b86;border-radius:20px;background:linear-gradient(145deg,#142b48,#101827);box-shadow:0 0 35px #168bff30}
+#lobbyScreen[hidden],#gameScreen[hidden]{display:none}
+#lobbyScreen h2{margin:0 0 6px;text-align:center;color:#8bd5ff;font-size:30px}
+#lobbyScreen .lobby-sub{text-align:center;color:#b8c7d9;margin:0 0 20px}
+#lobbyPlayers{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.lobby-player{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #ffffff20;border-radius:14px;background:#ffffff0b}
+.lobby-dot{width:18px;height:18px;flex:none;border-radius:50%;border:2px solid white}
+.lobby-info{flex:1;min-width:0}.lobby-name{font-weight:800}.lobby-meta{font-size:13px;color:#bdcce0}
+.lobby-state{font-size:12px;font-weight:800;color:#8be0b1}.lobby-state.out{color:#fca5a5}
+#returnArena{display:block;margin:22px auto 0;padding:14px 22px;border:0;border-radius:13px;background:#1478d4;color:white;font-weight:900;font-size:17px;cursor:pointer}
+.portal-help{color:#83d5ff;font-weight:700}
 </style>
 </head>
 <body><main>
 <h1>⚔ SWORD PvP</h1>
+<div id="gameScreen">
 <div class="hud"><span id="hp">DU: 100 HP</span><span id="bots">BOTS: 3</span><span id="score">KILLS: 0</span></div>
 <div class="arena"><canvas id="game" width="900" height="540"></canvas></div>
 <div class="status" id="status">Slå botene og prøv å overleve!</div>
 <div class="help">PC: WASD / piltaster = gå · Mellomrom = slå · Shift = dash<br>Mobil: bruk styrespaken og knappene.</div>
 <div class="controls"><div class="pad" id="pad"><div class="knob" id="knob"></div></div><div class="actions"><button id="attack">⚔ SLÅ</button><button id="dash">⚡ DASH</button></div></div>
 <button id="restart">START PÅ NYTT</button>
+</div>
+<section id="lobbyScreen" hidden>
+  <h2>🔵 LOBBY</h2>
+  <p class="lobby-sub">Du gikk gjennom portalen! Her kan du se hvem som spiller.</p>
+  <div id="lobbyPlayers"></div>
+  <button id="returnArena">⚔ TILBAKE TIL ARENAEN</button>
+</section>
 </main>
 <script>
 const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
 const W=canvas.width,H=canvas.height;
 const names=['NOVA','BLAZE','FROST'],colors=['#f97316','#ef4444','#38bdf8'];
-let player,bots,kills,keys={},joy={x:0,y:0},lastDir={x:1,y:0},running=true,lastFrame=0;
+let player,bots,kills,keys={},joy={x:0,y:0},lastDir={x:1,y:0},running=true,lastFrame=0,gameMode='arena';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function fighter(name,x,y,color,isPlayer=false){return{name,x,y,color,isPlayer,hp:100,alive:true,attackAt:0,dashAt:0,hitAt:0,dx:1,dy:0,respawnAt:0}}
-function reset(){player=fighter('DU',W/2,H/2,'#a78bfa',true);bots=names.map((n,i)=>fighter(n,130+i*300,100+i*70,colors[i]));kills=0;running=true;document.getElementById('status').textContent='Slå botene og prøv å overleve!';}
+function reset(){player=fighter('DU',W/2,H/2,'#a78bfa',true);bots=names.map((n,i)=>fighter(n,130+i*300,100+i*70,colors[i]));kills=0;running=true;gameMode='arena';document.getElementById('gameScreen').hidden=false;document.getElementById('lobbyScreen').hidden=true;document.getElementById('status').textContent='Slå botene og prøv å overleve! Gå gjennom den blå portalen for å komme til lobbyen.';}
 function nearest(f){let all=[player,...bots].filter(o=>o!==f&&o.alive);all.sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y));return all[0]}
 function attack(f,now){if(!f.alive||now<f.attackAt)return;f.attackAt=now+650;f.swingAt=now;let t=nearest(f);if(!t)return;let d=Math.hypot(t.x-f.x,t.y-f.y);if(d>0){f.dx=(t.x-f.x)/d;f.dy=(t.y-f.y)/d;}if(d<76){t.hp-=15;t.hitAt=now;if(t.hp<=0){t.alive=false;t.respawnAt=now+1600;if(f===player){kills++;document.getElementById('status').textContent='Du slo ut '+t.name+'!';}}}}
 function move(f,dx,dy,speed,dt){let l=Math.hypot(dx,dy);if(l>.08){dx/=l;dy/=l;f.dx=dx;f.dy=dy;f.x=clamp(f.x+dx*speed*dt,25,W-25);f.y=clamp(f.y+dy*speed*dt,25,H-25)}}
 function update(now,dt){if(!player.alive)return;
 let px=(keys.a||keys.ArrowLeft?-1:0)+(keys.d||keys.ArrowRight?1:0)+joy.x,py=(keys.w||keys.ArrowUp?-1:0)+(keys.s||keys.ArrowDown?1:0)+joy.y;
-move(player,px,py,220,dt);if(keys[' ']||keys.attack)attack(player,now);
+move(player,px,py,220,dt);if(Math.hypot(player.x-W/2,player.y-(H-70))<48){enterLobby();return;}if(keys[' ']||keys.attack)attack(player,now);
 for(const b of bots){if(!b.alive){if(now>b.respawnAt){b.alive=true;b.hp=100;b.x=60+Math.random()*(W-120);b.y=60+Math.random()*(H-120)}continue}
 const t=nearest(b);if(!t)continue;let dx=t.x-b.x,dy=t.y-b.y,d=Math.hypot(dx,dy)||1;if(b.hp<=30){dx=-dx;dy=-dy}else if(d<64){attack(b,now);dx=0;dy=0}move(b,dx,dy,135,dt);
 }
@@ -40,7 +59,10 @@ if(!danger&&player.hp<100)player.hp=Math.min(100,player.hp+8*dt);
 if(player.hp<=0){player.hp=0;player.alive=false;running=false;document.getElementById('status').textContent='Du ble slått ut! Trykk START PÅ NYTT.'}
 }
 function drawF(f){if(!f.alive)return;ctx.save();ctx.translate(f.x,f.y);ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,19,20,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=f.color;ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();const base=Math.atan2(f.dy,f.dx);const age=performance.now()-(f.swingAt||0);const swinging=age>=0&&age<280;const p=swinging?age/280:1;const swingOffset=swinging?(-1.25+1.8*(p*p*(3-2*p))):0;if(swinging){ctx.save();ctx.globalAlpha=(1-p)*0.8;ctx.strokeStyle='#9ee7ff';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,48,base-1.25,base+0.55);ctx.stroke();ctx.restore();}ctx.save();ctx.rotate(base+swingOffset);ctx.strokeStyle='#dbeafe';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(10,3);ctx.lineTo(27,3);ctx.stroke();ctx.fillStyle='#94a3b8';ctx.fillRect(25,-3,8,12);ctx.fillStyle='#e2e8f0';ctx.beginPath();ctx.moveTo(31,-4);ctx.lineTo(68,0);ctx.lineTo(31,4);ctx.closePath();ctx.fill();ctx.strokeStyle='#f8fafc';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(35,0);ctx.lineTo(64,0);ctx.stroke();ctx.restore();ctx.fillStyle='#111827';ctx.fillRect(-22,-31,44,6);ctx.fillStyle=f.hp>50?'#22c55e':f.hp>25?'#eab308':'#ef4444';ctx.fillRect(-22,-31,44*f.hp/100,6);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(f.name,0,-38);ctx.restore()}
-function render(){ctx.clearRect(0,0,W,H);ctx.strokeStyle='#ffffff0c';for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle='#64748b';ctx.lineWidth=5;ctx.strokeRect(8,8,W-16,H-16);bots.forEach(drawF);drawF(player);document.getElementById('hp').textContent='DU: '+Math.ceil(player.hp)+' HP';document.getElementById('bots').textContent='BOTS: '+bots.filter(b=>b.alive).length;document.getElementById('score').textContent='KILLS: '+kills}
+function drawPortal(now){const x=W/2,y=H-70,pulse=1+Math.sin(now/180)*.08;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.shadowBlur=28;ctx.shadowColor='#28a9ff';ctx.fillStyle='#168bff24';ctx.beginPath();ctx.ellipse(0,0,39,31,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=8;ctx.strokeStyle='#3db8ff';ctx.beginPath();ctx.ellipse(0,0,34,27,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#b9edff';ctx.beginPath();ctx.ellipse(0,0,23,18,now/650,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#8bdcff';ctx.globalAlpha=.35+Math.sin(now/130)*.15;ctx.beginPath();ctx.ellipse(0,0,23,18,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#d8f4ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('LOBBY',0,52);ctx.restore()}
+function enterLobby(){if(gameMode!=='arena'||!player.alive)return;gameMode='lobby';running=false;document.getElementById('gameScreen').hidden=true;document.getElementById('lobbyScreen').hidden=false;const all=[player,...bots];document.getElementById('lobbyPlayers').innerHTML=all.map(f=>{const state=f.alive?'I ARENAEN':'SLÅTT UT';const hp=f.alive?Math.ceil(f.hp):0;return '<div class="lobby-player"><span class="lobby-dot" style="background:'+f.color+'"></span><div class="lobby-info"><div class="lobby-name">'+f.name+'</div><div class="lobby-meta">'+hp+' / 100 HP'+(f===player?' · '+kills+' kills':'')+'</div></div><span class="lobby-state '+(f.alive?'':'out')+'">'+state+'</span></div>'}).join('')}
+function drawPortal(now){const x=W/2,y=H-70,pulse=1+Math.sin(now/180)*.08;ctx.save();ctx.translate(x,y);ctx.scale(pulse,1);ctx.shadowBlur=28;ctx.shadowColor='#28a9ff';ctx.fillStyle='#168bff24';ctx.beginPath();ctx.ellipse(0,0,39,31,0,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.lineWidth=8;ctx.strokeStyle='#3db8ff';ctx.beginPath();ctx.ellipse(0,0,34,27,0,0,Math.PI*2);ctx.stroke();ctx.lineWidth=3;ctx.strokeStyle='#b9edff';ctx.beginPath();ctx.ellipse(0,0,23,18,now/650,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#8bdcff';ctx.globalAlpha=.35+Math.sin(now/130)*.15;ctx.beginPath();ctx.ellipse(0,0,23,18,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;ctx.fillStyle='#d8f4ff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('LOBBY',0,52);ctx.restore()}
+function render(){const now=performance.now();ctx.clearRect(0,0,W,H);ctx.strokeStyle='#ffffff0c';for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle='#64748b';ctx.lineWidth=5;ctx.strokeRect(8,8,W-16,H-16);drawPortal(now);bots.forEach(drawF);drawF(player);document.getElementById('hp').textContent='DU: '+Math.ceil(player.hp)+' HP';document.getElementById('bots').textContent='BOTS: '+bots.filter(b=>b.alive).length;document.getElementById('score').textContent='KILLS: '+kills}
 function loop(now){let dt=Math.min((now-lastFrame)/1000,.04)||0;lastFrame=now;if(running)update(now,dt);render();requestAnimationFrame(loop)}
 window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' ')e.preventDefault();if(e.key==='Shift'&&player.alive){let now=performance.now();if(now>player.dashAt){player.dashAt=now+5000;let dx=joy.x||((keys.a||keys.ArrowLeft)?-1:0)+((keys.d||keys.ArrowRight)?1:0),dy=joy.y||((keys.w||keys.ArrowUp)?-1:0)+((keys.s||keys.ArrowDown)?1:0);if(Math.hypot(dx,dy)<.1){dx=player.dx;dy=player.dy}move(player,dx,dy,650,1)}}});
 window.addEventListener('keyup',e=>keys[e.key]=false);
@@ -50,5 +72,6 @@ const pad=document.getElementById('pad'),knob=document.getElementById('knob');le
 function joyMove(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),max=40;if(l>max){dx=dx/l*max;dy=dy/l*max}joy={x:dx/max,y:dy/max};knob.style.transform='translate('+dx+'px,'+dy+'px)'}
 pad.onpointerdown=e=>{active=true;pad.setPointerCapture(e.pointerId);joyMove(e)};pad.onpointermove=e=>{if(active)joyMove(e)};function stopJoy(){active=false;joy={x:0,y:0};knob.style.transform='translate(0,0)'}pad.onpointerup=stopJoy;pad.onpointercancel=stopJoy;
 document.getElementById('restart').onclick=reset;
+document.getElementById('returnArena').onclick=()=>{if(gameMode!=='lobby')return;gameMode='arena';running=true;player.x=W/2;player.y=H-170;player.hp=100;document.getElementById('lobbyScreen').hidden=true;document.getElementById('gameScreen').hidden=false;document.getElementById('status').textContent='Tilbake i arenaen! Gå gjennom den blå portalen for å komme til lobbyen.';};
 reset();requestAnimationFrame(loop);
 </script></body></html>
