@@ -449,7 +449,13 @@ window.addEventListener("keydown", (event) => {
   if (key === " ") {
     event.preventDefault();
     pressed.space = true;
-    if (player.alive && gameMode === "arena") attack(player, performance.now());
+    if (gameMode === "arena") {
+      if (!player.alive || !running) {
+        respawnPlayer();
+      } else {
+        attack(player, performance.now());
+      }
+    }
   }
   if (key === "shift") dashPlayer();
 });
