@@ -45,3 +45,8 @@ button:active{filter:brightness(1.2);transform:scale(.98)}
 /* Sikrer at trykk på SLÅ alltid treffer selve knappen. */
 .controls,.actions,.actions button{position:relative;z-index:30;pointer-events:auto}
 #attack{min-width:130px;min-height:54px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+
+/* Knapper skal alltid kunne motta museklikk og touch. */
+.actions{z-index:50;pointer-events:auto}
+.actions button{position:relative;z-index:51;pointer-events:auto;touch-action:manipulation}
+#attack{cursor:pointer}

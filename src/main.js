@@ -399,27 +399,11 @@ function dashPlayer() {
   move(player, dx, dy, 600, 0.25);
 }
 
-let lastAttackPointerAt = Number.NEGATIVE_INFINITY;
-
-function attackButtonPressed(event) {
-  if (event?.preventDefault) event.preventDefault();
-
-  // Pointerdown gir rask respons på mobil og mus. Nettleseren sender ofte
-  // også et click etterpå, så vi ignorerer det ekstra klikket.
-  if (event?.type === "pointerdown") {
-    lastAttackPointerAt = performance.now();
-  } else if (
-    event?.type === "click" &&
-    event.detail > 0 &&
-    performance.now() - lastAttackPointerAt < 800
-  ) {
-    return;
-  }
-
+function attackButtonPressed() {
   if (!player || gameMode !== "arena") return;
 
-  // Hvis spilleren er slått ut (eller arenaen er stoppet av knockout),
-  // starter SLÅ-knappen en ny runde for spilleren.
+  // Ett vanlig click-event fungerer for mus, touch og tastatur.
+  // Ikke kall preventDefault her: det kan stoppe nettleserens click på touch.
   if (!player.alive || !running) {
     respawnPlayer();
     return;
@@ -477,8 +461,7 @@ window.addEventListener("keyup", (event) => {
 });
 
 // Støtter både direkte pointertrykk og tilgjengelig click fra tastatur.
-attackButton.addEventListener("pointerdown", attackButtonPressed);
-attackButton.addEventListener("click", attackButtonPressed);
+attackButton.onclick = attackButtonPressed;
 dashButton.addEventListener("click", (event) => {
   event.preventDefault();
   dashPlayer();
