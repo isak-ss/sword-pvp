@@ -37,3 +37,7 @@ button:active{filter:brightness(1.2);transform:scale(.98)}
 .test-link{text-align:center;margin:12px;font-size:12px}
 .test-link a{color:#8bd5ff}
 @media(max-width:600px){main{padding:8px}.controls{gap:10px}.pad{width:112px;height:112px}.knob{left:31px;top:31px}button{padding:14px 16px}.hud{font-size:13px}}
+
+/* Gjør spillkontrollene tydelig trykkbare og legg dem over dekorative lag. */
+.controls,.actions,.actions button,.pad{position:relative;z-index:20;pointer-events:auto}
+.actions button{min-height:48px;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}

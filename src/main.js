@@ -443,17 +443,21 @@ window.addEventListener("keydown", (event) => {
   pressed[key] = true;
   if (key === " ") {
     event.preventDefault();
+    pressed.space = true;
     if (player.alive && gameMode === "arena") attack(player, performance.now());
   }
   if (key === "shift") dashPlayer();
 });
 
 window.addEventListener("keyup", (event) => {
-  pressed[event.key.toLowerCase()] = false;
+  const key = event.key.toLowerCase();
+  pressed[key] = false;
+  if (key === " ") pressed.space = false;
 });
 
-attackButton.addEventListener("pointerdown", attackButtonPressed);
-dashButton.addEventListener("pointerdown", (event) => {
+// Click fungerer med mus, touch og tastaturtilgjengelige knapper.
+attackButton.addEventListener("click", attackButtonPressed);
+dashButton.addEventListener("click", (event) => {
   event.preventDefault();
   dashPlayer();
 });
