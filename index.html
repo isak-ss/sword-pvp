@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>SWORD PvP</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101827;color:#eef4ff;font-family:system-ui,Arial;display:flex;min-height:100vh;align-items:center;justify-content:center}
+main{width:min(100%,1000px);padding:14px}h1{margin:0 0 8px;text-align:center;letter-spacing:2px}.hud{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0;font-weight:700}.arena{position:relative;border:3px solid #344761;border-radius:14px;overflow:hidden;background:#172b3a;touch-action:none}canvas{display:block;width:100%;height:auto}.help{text-align:center;color:#b8c7d9;font-size:13px;margin:8px}.controls{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:20px}.pad{width:125px;height:125px;border-radius:50%;background:#ffffff18;border:2px solid #ffffff50;position:relative;touch-action:none}.knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#dbeafeaa;left:36px;top:36px}.actions{display:flex;flex-direction:column;gap:10px}.actions button,#restart{border:0;border-radius:14px;padding:15px 20px;font-weight:800;color:white;background:#2563eb;font-size:16px}.actions button:last-child{background:#7c3aed}#restart{display:block;margin:10px auto;background:#16a34a}.status{text-align:center;min-height:22px;color:#fde68a}
+</style>
+</head>
+<body><main>
+<h1>⚔ SWORD PvP</h1>
+<div class="hud"><span id="hp">DU: 100 HP</span><span id="bots">BOTS: 3</span><span id="score">KILLS: 0</span></div>
+<div class="arena"><canvas id="game" width="900" height="540"></canvas></div>
+<div class="status" id="status">Slå botene og prøv å overleve!</div>
+<div class="help">PC: WASD / piltaster = gå · Mellomrom = slå · Shift = dash<br>Mobil: bruk styrespaken og knappene.</div>
+<div class="controls"><div class="pad" id="pad"><div class="knob" id="knob"></div></div><div class="actions"><button id="attack">⚔ SLÅ</button><button id="dash">⚡ DASH</button></div></div>
+<button id="restart">START PÅ NYTT</button>
+</main>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const W=canvas.width,H=canvas.height;
+const names=['NOVA','BLAZE','FROST'],colors=['#f97316','#ef4444','#38bdf8'];
+let player,bots,kills,keys={},joy={x:0,y:0},lastDir={x:1,y:0},running=true,lastFrame=0;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function fighter(name,x,y,color,isPlayer=false){return{name,x,y,color,isPlayer,hp:100,alive:true,attackAt:0,dashAt:0,hitAt:0,dx:1,dy:0,respawnAt:0}}
+function reset(){player=fighter('DU',W/2,H/2,'#a78bfa',true);bots=names.map((n,i)=>fighter(n,130+i*300,100+i*70,colors[i]));kills=0;running=true;document.getElementById('status').textContent='Slå botene og prøv å overleve!';}
+function nearest(f){let all=[player,...bots].filter(o=>o!==f&&o.alive);all.sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y));return all[0]}
+function attack(f,now){if(!f.alive||now<f.attackAt)return;f.attackAt=now+650;let t=nearest(f);if(!t)return;let d=Math.hypot(t.x-f.x,t.y-f.y);if(d<76){t.hp-=15;t.hitAt=now;if(t.hp<=0){t.alive=false;t.respawnAt=now+1600;if(f===player){kills++;document.getElementById('status').textContent='Du slo ut '+t.name+'!';}}}}
+function move(f,dx,dy,speed,dt){let l=Math.hypot(dx,dy);if(l>.08){dx/=l;dy/=l;f.dx=dx;f.dy=dy;f.x=clamp(f.x+dx*speed*dt,25,W-25);f.y=clamp(f.y+dy*speed*dt,25,H-25)}}
+function update(now,dt){if(!player.alive)return;
+let px=(keys.a||keys.ArrowLeft?-1:0)+(keys.d||keys.ArrowRight?1:0)+joy.x,py=(keys.w||keys.ArrowUp?-1:0)+(keys.s||keys.ArrowDown?1:0)+joy.y;
+move(player,px,py,220,dt);if(keys[' ']||keys.attack)attack(player,now);
+for(const b of bots){if(!b.alive){if(now>b.respawnAt){b.alive=true;b.hp=100;b.x=60+Math.random()*(W-120);b.y=60+Math.random()*(H-120)}continue}
+const t=nearest(b);if(!t)continue;let dx=t.x-b.x,dy=t.y-b.y,d=Math.hypot(dx,dy)||1;if(b.hp<=30){dx=-dx;dy=-dy}else if(d<64){attack(b,now);dx=0;dy=0}move(b,dx,dy,135,dt);
+}
+const danger=[...bots].some(b=>b.alive&&Math.hypot(b.x-player.x,b.y-player.y)<160);
+if(!danger&&player.hp<100)player.hp=Math.min(100,player.hp+8*dt);
+if(player.hp<=0){player.hp=0;player.alive=false;running=false;document.getElementById('status').textContent='Du ble slått ut! Trykk START PÅ NYTT.'}
+}
+function drawF(f){if(!f.alive)return;ctx.save();ctx.translate(f.x,f.y);ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,19,20,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=f.color;ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.strokeStyle='#e5e7eb';ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(f.dx*8,f.dy*8);ctx.lineTo(f.dx*30,f.dy*30);ctx.stroke();ctx.fillStyle='#111827';ctx.fillRect(-22,-31,44,6);ctx.fillStyle=f.hp>50?'#22c55e':f.hp>25?'#eab308':'#ef4444';ctx.fillRect(-22,-31,44*f.hp/100,6);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(f.name,0,-38);ctx.restore()}
+function render(){ctx.clearRect(0,0,W,H);ctx.strokeStyle='#ffffff0c';for(let x=0;x<W;x+=45){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=45){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}ctx.strokeStyle='#64748b';ctx.lineWidth=5;ctx.strokeRect(8,8,W-16,H-16);bots.forEach(drawF);drawF(player);document.getElementById('hp').textContent='DU: '+Math.ceil(player.hp)+' HP';document.getElementById('bots').textContent='BOTS: '+bots.filter(b=>b.alive).length;document.getElementById('score').textContent='KILLS: '+kills}
+function loop(now){let dt=Math.min((now-lastFrame)/1000,.04)||0;lastFrame=now;if(running)update(now,dt);render();requestAnimationFrame(loop)}
+window.addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' ')e.preventDefault();if(e.key==='Shift'&&player.alive){let now=performance.now();if(now>player.dashAt){player.dashAt=now+5000;let dx=joy.x||((keys.a||keys.ArrowLeft)?-1:0)+((keys.d||keys.ArrowRight)?1:0),dy=joy.y||((keys.w||keys.ArrowUp)?-1:0)+((keys.s||keys.ArrowDown)?1:0);if(Math.hypot(dx,dy)<.1){dx=player.dx;dy=player.dy}move(player,dx,dy,650,1)}}});
+window.addEventListener('keyup',e=>keys[e.key]=false);
+document.getElementById('attack').onpointerdown=e=>{e.preventDefault();keys.attack=true;attack(player,performance.now())};document.getElementById('attack').onpointerup=()=>keys.attack=false;document.getElementById('attack').onpointercancel=()=>keys.attack=false;
+document.getElementById('dash').onpointerdown=e=>{e.preventDefault();let now=performance.now();if(now>player.dashAt){player.dashAt=now+5000;let dx=joy.x||player.dx,dy=joy.y||player.dy;move(player,dx,dy,650,1)}};
+const pad=document.getElementById('pad'),knob=document.getElementById('knob');let active=false;
+function joyMove(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy,l=Math.hypot(dx,dy),max=40;if(l>max){dx=dx/l*max;dy=dy/l*max}joy={x:dx/max,y:dy/max};knob.style.transform='translate('+dx+'px,'+dy+'px)'}
+pad.onpointerdown=e=>{active=true;pad.setPointerCapture(e.pointerId);joyMove(e)};pad.onpointermove=e=>{if(active)joyMove(e)};function stopJoy(){active=false;joy={x:0,y:0};knob.style.transform='translate(0,0)'}pad.onpointerup=stopJoy;pad.onpointercancel=stopJoy;
+document.getElementById('restart').onclick=reset;
+reset();requestAnimationFrame(loop);
+</script></body></html>
