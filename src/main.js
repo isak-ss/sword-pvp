@@ -460,8 +460,18 @@ window.addEventListener("keyup", (event) => {
   if (key === " ") pressed.space = false;
 });
 
-// Støtter både direkte pointertrykk og tilgjengelig click fra tastatur.
-attackButton.onclick = attackButtonPressed;
+// Mus og touch bruker pointerdown, slik at respawn ikke er avhengig av
+// at nettleseren lager et click-event etterpå. Tastatur bruker click.
+function handleAttackPointer(event) {
+  if (event.button !== undefined && event.button !== 0) return;
+  event.preventDefault();
+  attackButtonPressed();
+}
+attackButton.addEventListener("pointerdown", handleAttackPointer);
+attackButton.addEventListener("click", (event) => {
+  // detail === 0 betyr vanligvis tastatur/tilgjengelighetsaktivering.
+  if (event.detail === 0) attackButtonPressed();
+});
 dashButton.addEventListener("click", (event) => {
   event.preventDefault();
   dashPlayer();
