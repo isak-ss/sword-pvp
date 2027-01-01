@@ -372,7 +372,7 @@ function render() {
     ctx.font = "bold 36px system-ui";
     ctx.fillText("DU BLE SLÅTT UT", W / 2, H / 2 - 8);
     ctx.font = "bold 20px system-ui";
-    ctx.fillText("Trykk SLÅ for å spawne på nytt", W / 2, H / 2 + 30);
+    ctx.fillText("Trykk SPACE eller SLÅ for å spawne", W / 2, H / 2 + 30);
   }
 
   document.getElementById("hp").textContent = "DU: " + Math.ceil(player.hp) + " HP";
@@ -442,30 +442,51 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-window.addEventListener("keydown", (event) => {
+function isSpaceKey(event) {
+  return event.code === "Space" ||
+    event.key === " " ||
+    event.key === "Spacebar" ||
+    event.keyCode === 32;
+}
+
+// Capture på document gjør at Space registreres selv om en knapp eller
+// et annet element i spillet har tastaturfokus.
+document.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  const isSpace = event.code === "Space" || key === " ";
-  if ((isSpace || key.startsWith("arrow")) && event.repeat) return;
-  pressed[key] = true;
+  const isSpace = isSpaceKey(event);
+
   if (isSpace) {
     event.preventDefault();
-    pressed.space = true;
-    if (gameMode === "arena" && player) {
-      if (!player.alive) {
-        respawnPlayer();
-      } else if (running) {
-        attack(player, performance.now());
-      }
-    }
-  }
-  if (key === "shift") dashPlayer();
-});
+    event.stopPropagation();
 
-window.addEventListener("keyup", (event) => {
+    if (gameMode !== "arena" || !player) return;
+
+    // Respawn skal skje på første Space-trykk, også hvis keydown
+    // kommer som repeat etter at spilleren allerede er slått ut.
+    if (!player.alive) {
+      respawnPlayer();
+      return;
+    }
+
+    if (event.repeat || !running) return;
+    pressed.space = true;
+    attack(player, performance.now());
+    return;
+  }
+
+  if (event.repeat && key.startsWith("arrow")) return;
+  pressed[key] = true;
+  if (key === "shift") dashPlayer();
+}, true);
+
+document.addEventListener("keyup", (event) => {
   const key = event.key.toLowerCase();
+  if (isSpaceKey(event)) {
+    pressed.space = false;
+    return;
+  }
   pressed[key] = false;
-  if (key === " ") pressed.space = false;
-});
+}, true);
 
 // Mus og touch bruker pointerdown, slik at respawn ikke er avhengig av
 // at nettleseren lager et click-event etterpå. Tastatur bruker click.
